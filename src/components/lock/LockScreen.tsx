@@ -3,7 +3,7 @@
 import { ArrowRight, Delete, Fingerprint, LockKeyhole } from "lucide-react";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { vibrateLight } from "@/lib/audio-recorder";
 
 export type UnlockMethod = "pin" | "passkey";
@@ -19,6 +19,8 @@ interface SessionStatusResponse {
 interface LockScreenProps {
   onUnlock: (method: UnlockMethod) => void;
   onPasskeyStatusChange?: (registered: boolean) => void;
+  autoBiometricEnabled?: boolean;
+  skipAutoBiometric?: boolean;
 }
 
 const MIN_PIN_LENGTH = 6;
@@ -35,21 +37,127 @@ function formatRemainingTime(ms: number): string {
 export function LockScreen({
   onUnlock,
   onPasskeyStatusChange,
+  autoBiometricEnabled = true,
+  skipAutoBiometric = false,
 }: LockScreenProps) {
   const prefersReducedMotion = useReducedMotion();
   const [pin, setPin] = useState("");
   const [shakeError, setShakeError] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [biometricTapHint, setBiometricTapHint] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [pinConfigured, setPinConfigured] = useState(true);
   const [passkeyRegistered, setPasskeyRegistered] = useState(false);
   const [lockedUntilMs, setLockedUntilMs] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const autoAttemptedRef = useRef(false);
 
   const remainingLockMs =
     lockedUntilMs !== null ? Math.max(0, lockedUntilMs - nowMs) : 0;
   const isRateLocked = remainingLockMs > 0;
+
+  const triggerErrorFeedback = useCallback((message: string) => {
+    vibrateLight([30, 40, 30]);
+    setShakeError(true);
+    setStatusMessage(message);
+    window.setTimeout(() => {
+      setShakeError(false);
+      setPin("");
+    }, 450);
+  }, []);
+
+  const handlePasskeyUnlock = useCallback(
+    async (options?: { isAuto?: boolean; overrideRegistered?: boolean }) => {
+      const isAuto = options?.isAuto ?? false;
+      const registered = options?.overrideRegistered ?? passkeyRegistered;
+
+      if (isBusy || isRateLocked) return;
+
+      if (!window.isSecureContext || !browserSupportsWebAuthn()) {
+        if (!isAuto) {
+          setStatusMessage(
+            "Fingerprint ke liye HTTPS origin (jaise mymemorybook.vercel.app) zaroori hai."
+          );
+        }
+        return;
+      }
+
+      if (!registered) {
+        if (!isAuto) {
+          setStatusMessage(
+            "Pehle PIN daal kar Settings mein Fingerprint/Passkey jodo."
+          );
+        }
+        return;
+      }
+
+      setIsBusy(true);
+      setBiometricTapHint(false);
+      if (!isAuto) {
+        setStatusMessage(null);
+      }
+
+      try {
+        const optionsRes = await fetch("/api/auth/passkey/login-options", {
+          method: "POST",
+        });
+        const optionsData = (await optionsRes.json().catch(() => ({}))) as {
+          options?: Parameters<typeof startAuthentication>[0]["optionsJSON"];
+          error?: string;
+        };
+
+        if (!optionsRes.ok || !optionsData.options) {
+          if (!isAuto) {
+            setStatusMessage(
+              optionsData.error ?? "Passkey options nahi mil sake."
+            );
+          }
+          return;
+        }
+
+        const authResponse = await startAuthentication({
+          optionsJSON: optionsData.options,
+        });
+
+        const verifyRes = await fetch("/api/auth/passkey/login-verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ response: authResponse }),
+        });
+
+        const verifyData = (await verifyRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+        };
+
+        if (!verifyRes.ok || !verifyData.ok) {
+          setStatusMessage(
+            verifyData.error ?? "Fingerprint verify nahi ho paaya."
+          );
+          return;
+        }
+
+        vibrateLight(18);
+        setPin("");
+        onUnlock("passkey");
+      } catch (error) {
+        const errName = error instanceof Error ? error.name : "";
+        if (errName === "NotAllowedError" || errName === "AbortError") {
+          if (isAuto) {
+            setBiometricTapHint(true);
+          } else {
+            setStatusMessage("Fingerprint cancel kiya gaya — PIN use karo.");
+          }
+        } else if (!isAuto) {
+          setStatusMessage("Fingerprint unlock complete nahi ho paaya.");
+        }
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [isBusy, isRateLocked, onUnlock, passkeyRegistered]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -63,12 +171,35 @@ export function LockScreen({
         setPinConfigured(data.pinConfigured);
         setPasskeyRegistered(data.passkeyRegistered);
         onPasskeyStatusChange?.(data.passkeyRegistered);
-        if (data.lockedUntilMs && data.lockedUntilMs > Date.now()) {
+
+        const activeLock =
+          data.lockedUntilMs !== null && data.lockedUntilMs > Date.now();
+        if (activeLock && data.lockedUntilMs) {
           setLockedUntilMs(data.lockedUntilMs);
           setNowMs(Date.now());
         }
+
         if (data.authenticated) {
           onUnlock(data.method ?? "pin");
+          return;
+        }
+
+        if (
+          !activeLock &&
+          !skipAutoBiometric &&
+          autoBiometricEnabled &&
+          data.passkeyRegistered &&
+          !autoAttemptedRef.current &&
+          window.isSecureContext &&
+          browserSupportsWebAuthn()
+        ) {
+          autoAttemptedRef.current = true;
+          setCheckingSession(false);
+          void handlePasskeyUnlock({
+            isAuto: true,
+            overrideRegistered: data.passkeyRegistered,
+          });
+          return;
         }
       } catch {
         // Offline or unreachable server keeps lock screen usable
@@ -83,7 +214,13 @@ export function LockScreen({
     return () => {
       cancelled = true;
     };
-  }, [onPasskeyStatusChange, onUnlock]);
+  }, [
+    autoBiometricEnabled,
+    handlePasskeyUnlock,
+    onPasskeyStatusChange,
+    onUnlock,
+    skipAutoBiometric,
+  ]);
 
   useEffect(() => {
     if (!lockedUntilMs) return;
@@ -98,20 +235,13 @@ export function LockScreen({
     return () => window.clearInterval(timer);
   }, [lockedUntilMs]);
 
-  const triggerErrorFeedback = useCallback((message: string) => {
-    vibrateLight([30, 40, 30]);
-    setShakeError(true);
-    setStatusMessage(message);
-    window.setTimeout(() => {
-      setShakeError(false);
-      setPin("");
-    }, 450);
-  }, []);
-
   const submitPin = useCallback(
     async (candidate: string) => {
       if (isBusy || isRateLocked) return;
-      if (candidate.length < MIN_PIN_LENGTH || candidate.length > MAX_PIN_LENGTH) {
+      if (
+        candidate.length < MIN_PIN_LENGTH ||
+        candidate.length > MAX_PIN_LENGTH
+      ) {
         return;
       }
 
@@ -162,7 +292,12 @@ export function LockScreen({
 
   const handleDigit = useCallback(
     (digit: string) => {
-      if (shakeError || isBusy || isRateLocked || pin.length >= MAX_PIN_LENGTH) {
+      if (
+        shakeError ||
+        isBusy ||
+        isRateLocked ||
+        pin.length >= MAX_PIN_LENGTH
+      ) {
         return;
       }
       vibrateLight(8);
@@ -177,76 +312,6 @@ export function LockScreen({
     vibrateLight(6);
     setPin((prev) => prev.slice(0, -1));
   }, [isBusy, isRateLocked, pin.length, shakeError]);
-
-  const handlePasskeyUnlock = useCallback(async () => {
-    if (isBusy || isRateLocked) return;
-
-    if (!window.isSecureContext || !browserSupportsWebAuthn()) {
-      setStatusMessage(
-        "Fingerprint ke liye HTTPS origin (jaise mymemorybook.vercel.app) zaroori hai."
-      );
-      return;
-    }
-
-    if (!passkeyRegistered) {
-      setStatusMessage(
-        "Pehle PIN daal kar Settings mein Fingerprint/Passkey jodo."
-      );
-      return;
-    }
-
-    setIsBusy(true);
-    setStatusMessage(null);
-    try {
-      const optionsRes = await fetch("/api/auth/passkey/login-options", {
-        method: "POST",
-      });
-      const optionsData = (await optionsRes.json().catch(() => ({}))) as {
-        options?: Parameters<typeof startAuthentication>[0]["optionsJSON"];
-        error?: string;
-      };
-
-      if (!optionsRes.ok || !optionsData.options) {
-        setStatusMessage(
-          optionsData.error ?? "Passkey options nahi mil sake."
-        );
-        return;
-      }
-
-      const authResponse = await startAuthentication({
-        optionsJSON: optionsData.options,
-      });
-
-      const verifyRes = await fetch("/api/auth/passkey/login-verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ response: authResponse }),
-      });
-
-      const verifyData = (await verifyRes.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-      };
-
-      if (!verifyRes.ok || !verifyData.ok) {
-        setStatusMessage(verifyData.error ?? "Fingerprint verify nahi ho paaya.");
-        return;
-      }
-
-      vibrateLight(18);
-      setPin("");
-      onUnlock("passkey");
-    } catch (error) {
-      const errName = error instanceof Error ? error.name : "";
-      if (errName === "NotAllowedError" || errName === "AbortError") {
-        setStatusMessage("Fingerprint cancel kiya gaya — PIN use karo.");
-      } else {
-        setStatusMessage("Fingerprint unlock complete nahi ho paaya.");
-      }
-    } finally {
-      setIsBusy(false);
-    }
-  }, [isBusy, isRateLocked, onUnlock, passkeyRegistered]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -273,6 +338,12 @@ export function LockScreen({
         : checkingSession
           ? "Session check ho raha hai..."
           : "";
+
+  const showBiometricPill =
+    pin.length < MIN_PIN_LENGTH &&
+    !isRateLocked &&
+    !checkingSession &&
+    (biometricTapHint || (passkeyRegistered && autoBiometricEnabled));
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col items-center justify-between bg-[#17161C] px-6 pt-12 pb-[max(2rem,env(safe-area-inset-bottom))] text-[#EDEBF2]">
@@ -325,7 +396,7 @@ export function LockScreen({
         </p>
       </div>
 
-      {/* One-thumb numeric keypad + explicit unlock trigger for 6-12 digit PINs */}
+      {/* One-thumb numeric keypad + contextual unlock / fingerprint CTA */}
       <div className="w-full max-w-[300px]">
         <div className="mb-4 flex h-11 items-center justify-center">
           {pin.length >= MIN_PIN_LENGTH ? (
@@ -337,6 +408,18 @@ export function LockScreen({
             >
               <span>{isBusy ? "Checking..." : "Unlock book"}</span>
               <ArrowRight className="h-4 w-4" strokeWidth={2} />
+            </button>
+          ) : showBiometricPill ? (
+            <button
+              type="button"
+              onClick={() => void handlePasskeyUnlock({ isAuto: false })}
+              disabled={isBusy}
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#FF7A93]/35 bg-[#3A1430]/75 px-4 text-xs font-medium text-[#F8E1E4] transition-transform active:scale-[0.98] disabled:opacity-50"
+            >
+              <Fingerprint className="h-4 w-4 text-[#FF7A93]" strokeWidth={1.85} />
+              <span>
+                {isBusy ? "Fingerprint check ho raha hai..." : "Fingerprint se kholo"}
+              </span>
             </button>
           ) : (
             <p className="text-[11px] text-[#B6B1C3]/85">
@@ -361,9 +444,13 @@ export function LockScreen({
           <button
             type="button"
             disabled={isBusy || isRateLocked}
-            onClick={() => void handlePasskeyUnlock()}
+            onClick={() => void handlePasskeyUnlock({ isAuto: false })}
             aria-label="Unlock with fingerprint passkey"
-            className="flex h-16 items-center justify-center rounded-2xl border border-white/10 bg-[#22202A]/60 text-[#EDEBF2] transition-transform active:scale-95 disabled:opacity-45"
+            className={`flex h-16 items-center justify-center rounded-2xl border bg-[#22202A]/60 text-[#EDEBF2] transition-transform active:scale-95 disabled:opacity-45 ${
+              biometricTapHint
+                ? "border-[#FF7A93]/60 ring-1 ring-[#FF7A93]/40"
+                : "border-white/10"
+            }`}
           >
             <Fingerprint
               className={`h-6 w-6 ${

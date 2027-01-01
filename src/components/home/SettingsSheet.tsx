@@ -44,6 +44,8 @@ interface SettingsSheetProps {
   passkeyRegistered: boolean;
   isRegisteringPasskey: boolean;
   onRegisterPasskey: () => void;
+  autoBiometricEnabled: boolean;
+  onToggleAutoBiometric: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -71,6 +73,8 @@ export function SettingsSheet({
   passkeyRegistered,
   isRegisteringPasskey,
   onRegisterPasskey,
+  autoBiometricEnabled,
+  onToggleAutoBiometric,
 }: SettingsSheetProps) {
   const localBytes =
     storageStats?.usageBytes ?? storageStats?.mediaBytes ?? 0;
@@ -80,19 +84,21 @@ export function SettingsSheet({
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px]" />
-        <Drawer.Content className="no-scrollbar fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[85dvh] max-w-[430px] overflow-y-auto rounded-t-3xl border-t border-white/12 bg-[#1E1C25] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-[#EDEBF2] outline-none">
-          <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/25" />
+        <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] max-w-[430px] flex-col rounded-t-3xl border-t border-white/12 bg-[#1E1C25] text-[#EDEBF2] outline-none">
+          <div className="shrink-0 px-5 pt-3 pb-3">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25" />
 
-          <Drawer.Title className="text-base font-medium">
-            Settings &amp; Safety
-          </Drawer.Title>
-          <Drawer.Description className="text-xs text-[#B6B1C3]">
-            Local-first IndexedDB + encrypted cloud sync (MongoDB &amp; Backblaze B2)
-          </Drawer.Description>
+            <Drawer.Title className="text-base font-medium">
+              Settings &amp; Safety
+            </Drawer.Title>
+            <Drawer.Description className="text-xs text-[#B6B1C3]">
+              Local-first IndexedDB + encrypted cloud sync (MongoDB &amp; Backblaze B2)
+            </Drawer.Description>
+          </div>
 
-          <div className="mt-5 space-y-3">
+          <div className="no-scrollbar min-h-0 flex-1 space-y-2.5 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             {/* Cloud Sync Status */}
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#272430] px-4 py-3.5">
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#272430] px-3.5 py-3">
               <div className="flex min-w-0 items-center gap-3">
                 <Cloud className="h-4.5 w-4.5 shrink-0 text-[#7FD1FF]" />
                 <div className="min-w-0">
@@ -129,7 +135,7 @@ export function SettingsSheet({
               <button
                 type="button"
                 onClick={onInstallPwa}
-                className="flex w-full items-center justify-between rounded-2xl border border-[#FF7A93]/35 bg-[#3A1430] px-4 py-3.5 text-left text-[#F8E1E4]"
+                className="flex w-full items-center justify-between rounded-2xl border border-[#FF7A93]/35 bg-[#3A1430] px-3.5 py-3 text-left text-[#F8E1E4]"
               >
                 <div className="flex items-center gap-3">
                   <Smartphone className="h-4.5 w-4.5 text-[#FF7A93]" />
@@ -146,35 +152,64 @@ export function SettingsSheet({
               </button>
             ) : null}
 
-            {/* Fingerprint / Passkey enrollment */}
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#272430] px-4 py-3.5">
-              <div className="flex min-w-0 items-center gap-3">
-                <Fingerprint className="h-4.5 w-4.5 shrink-0 text-[#FF7A93]" />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">
-                    {passkeyRegistered
-                      ? "Fingerprint / Passkey active"
-                      : "Fingerprint / Passkey jodo"}
-                  </p>
-                  <p className="text-xs text-[#B6B1C3]">
-                    {passkeyRegistered
-                      ? "Ek aur device ya backup passkey bhi add kar sakte ho"
-                      : "Phone ke fingerprint sensor se jaldi unlock karne ke liye"}
-                  </p>
+            {/* Fingerprint / Passkey enrollment + auto-prompt toggle */}
+            <div className="rounded-2xl border border-white/10 bg-[#272430] px-3.5 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Fingerprint className="h-4.5 w-4.5 shrink-0 text-[#FF7A93]" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">
+                      {passkeyRegistered
+                        ? "Fingerprint / Passkey active"
+                        : "Fingerprint / Passkey jodo"}
+                    </p>
+                    <p className="text-xs text-[#B6B1C3]">
+                      {passkeyRegistered
+                        ? "Ek aur device ya backup passkey bhi add kar sakte ho"
+                        : "Phone ke fingerprint sensor se jaldi unlock karne ke liye"}
+                    </p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={onRegisterPasskey}
+                  disabled={isRegisteringPasskey}
+                  className="inline-flex h-8 shrink-0 items-center rounded-lg bg-[#EDEBF2] px-2.5 text-xs font-medium text-[#17161C] disabled:opacity-50"
+                >
+                  {isRegisteringPasskey
+                    ? "Waiting..."
+                    : passkeyRegistered
+                      ? "Add more"
+                      : "Register"}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onRegisterPasskey}
-                disabled={isRegisteringPasskey}
-                className="inline-flex h-8 shrink-0 items-center rounded-lg bg-[#EDEBF2] px-2.5 text-xs font-medium text-[#17161C] disabled:opacity-50"
-              >
-                {isRegisteringPasskey
-                  ? "Waiting..."
-                  : passkeyRegistered
-                    ? "Add more"
-                    : "Register"}
-              </button>
+
+              {passkeyRegistered ? (
+                <button
+                  type="button"
+                  onClick={onToggleAutoBiometric}
+                  aria-pressed={autoBiometricEnabled}
+                  className="mt-2.5 flex w-full items-center justify-between border-t border-white/8 pt-2.5 text-left"
+                >
+                  <div>
+                    <p className="text-xs font-medium text-[#EDEBF2]">
+                      Ask fingerprint on app open
+                    </p>
+                    <p className="text-[11px] text-[#B6B1C3]">
+                      App kholte hi seedha biometric maangega
+                    </p>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                      autoBiometricEnabled
+                        ? "bg-[#FF7A93] text-[#3A1430]"
+                        : "bg-white/10 text-[#EDEBF2]"
+                    }`}
+                  >
+                    {autoBiometricEnabled ? "On" : "Off"}
+                  </span>
+                </button>
+              ) : null}
             </div>
 
             {/* Lock now */}
@@ -184,7 +219,7 @@ export function SettingsSheet({
                 onOpenChange(false);
                 onLockNow();
               }}
-              className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-[#272430] px-4 py-3.5 text-left"
+              className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-[#272430] px-3.5 py-3 text-left"
             >
               <div className="flex items-center gap-3">
                 <LockKeyhole className="h-4.5 w-4.5 text-[#FF7A93]" />
@@ -203,7 +238,7 @@ export function SettingsSheet({
               type="button"
               onClick={onToggleAfterNinePreview}
               aria-pressed={afterNinePreview}
-              className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-[#272430] px-4 py-3.5 text-left"
+              className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-[#272430] px-3.5 py-3 text-left"
             >
               <div className="flex items-center gap-3">
                 <Moon className="h-4.5 w-4.5 text-[#EDEBF2]" />
@@ -226,14 +261,14 @@ export function SettingsSheet({
             </button>
 
             {/* Local storage stats */}
-            <div className="rounded-2xl border border-white/10 bg-[#272430] px-4 py-3.5">
+            <div className="rounded-2xl border border-white/10 bg-[#272430] px-3.5 py-3">
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium">Local phone storage</span>
                 <span className="text-xs tabular-nums text-[#B6B1C3]">
                   {activeEntryCount} yaadein
                 </span>
               </div>
-              <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/10">
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
                 <div
                   style={{
                     width: `${Math.min(100, Math.max(4, Math.round((localBytes / (50 * 1024 * 1024)) * 100)))}%`,
@@ -241,7 +276,7 @@ export function SettingsSheet({
                   className="h-full rounded-full bg-[#FF7A93]"
                 />
               </div>
-              <p className="mt-2 text-xs text-[#B6B1C3]">
+              <p className="mt-1.5 text-xs text-[#B6B1C3]">
                 {formatBytes(localBytes)} used locally ·{" "}
                 {storageStats?.mediaCount ?? 0} cached files ·{" "}
                 {storageStats?.persisted
@@ -251,7 +286,7 @@ export function SettingsSheet({
             </div>
 
             {/* Export ZIP placeholder */}
-            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#272430] px-4 py-3.5">
+            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#272430] px-3.5 py-3">
               <div className="flex items-center gap-3">
                 <Download className="h-4.5 w-4.5 text-[#B6B1C3]" />
                 <div>
@@ -265,7 +300,7 @@ export function SettingsSheet({
             </div>
 
             {/* 30-day Trash */}
-            <div className="rounded-2xl border border-white/10 bg-[#272430] px-4 py-3.5">
+            <div className="rounded-2xl border border-white/10 bg-[#272430] px-3.5 py-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <Trash2 className="h-4 w-4 text-[#B6B1C3]" />

@@ -3,7 +3,6 @@ import { downsamplePeaks } from "@/lib/audio-recorder";
 import { createClientUuid } from "@/lib/client-id";
 import { getTodayIstString } from "@/lib/date-utils";
 import { getOrCreateMediaUrl, revokeMediaUrl } from "@/lib/media-url-cache";
-import { createInitialEntries } from "@/lib/mock-data";
 import type {
   AudioAttachment,
   CategoryKey,
@@ -290,45 +289,42 @@ export async function hydrateEntryRow(
   };
 }
 
-export async function ensureSeededEntries(): Promise<void> {
-  const seeded = await db.meta.get("seeded_v1");
-  if (seeded) return;
+export const SAMPLE_ENTRY_IDS = new Set([
+  "tech-today-1",
+  "love-today-1",
+  "gym-yesterday-1",
+  "love-yesterday-1",
+  "circle-2days-1",
+  "wander-4days-1",
+  "love-1year-1",
+]);
 
-  const existingCount = await db.entries.count();
-  if (existingCount === 0) {
-    const initial = createInitialEntries();
-    const rows: StoredEntryRow[] = initial.map((item) => ({
-      id: item.id,
-      category: item.category,
-      entryDate: item.entryDate,
-      createdAt: item.createdAt,
-      updatedAt: item.updatedAt,
-      deletedAt: item.deletedAt,
-      text: item.text,
-      audio: item.audio.map((a) => ({
-        id: a.id,
-        mime: a.mime,
-        size: a.size ?? 0,
-        durationSec: a.durationSec,
-        peaks: a.peaks,
-        createdAt: a.createdAt,
-        inlineDataUrl: a.url,
-      })),
-      photos: item.photos.map((p) => ({
-        id: p.id,
-        label: p.label,
-        size: p.size ?? 0,
-        width: p.width,
-        height: p.height,
-        inlineDataUrl: p.url,
-      })),
-      followUps: item.followUps,
-      usDinLabel: item.usDinLabel,
-      syncStatus: "local",
-    }));
-    await db.entries.bulkPut(rows);
+export async function purgeBuiltinSampleEntries(): Promise<void> {
+  const purged = await db.meta.get("purged_samples_v1");
+  if (purged) return;
+
+  const existing = await db.entries
+    .filter((row) => SAMPLE_ENTRY_IDS.has(row.id))
+    .toArray();
+
+  if (existing.length > 0) {
+    const outboxToDelete = await db.outbox
+      .filter((job) => SAMPLE_ENTRY_IDS.has(job.entryId))
+      .toArray();
+    if (outboxToDelete.length > 0) {
+      await db.outbox.bulkDelete(outboxToDelete.map((j) => j.id));
+    }
+
+    for (const row of existing) {
+      if (row.syncStatus === "synced") {
+        await enqueueOutboxJob({ kind: "purge-entry", entryId: row.id });
+      }
+      await db.entries.delete(row.id);
+    }
+    await purgeUnreferencedMedia();
   }
-  await db.meta.put({ key: "seeded_v1", value: "1" });
+
+  await db.meta.put({ key: "purged_samples_v1", value: "1" });
 }
 
 export async function requestPersistentStorage(): Promise<boolean> {
@@ -347,7 +343,7 @@ export async function requestPersistentStorage(): Promise<boolean> {
 }
 
 export async function loadAllHydratedEntries(): Promise<MemoryEntry[]> {
-  await ensureSeededEntries();
+  await purgeBuiltinSampleEntries();
   const rows = await db.entries.toArray();
   return Promise.all(rows.map(hydrateEntryRow));
 }

@@ -1,6 +1,7 @@
 import {
   db,
   type OutboxJobRow,
+  SAMPLE_ENTRY_IDS,
   saveMediaBlob,
   type StoredAudioRef,
   type StoredEntryRow,
@@ -339,6 +340,14 @@ async function pullEntriesFromCloud(): Promise<number> {
     };
 
     for (const remote of payload.entries) {
+      if (SAMPLE_ENTRY_IDS.has(remote.id)) {
+        void fetch(
+          `/api/entries/${encodeURIComponent(remote.id)}?permanent=true`,
+          { method: "DELETE" }
+        ).catch(() => {});
+        continue;
+      }
+
       if (pendingEntryIds.has(remote.id)) {
         continue;
       }

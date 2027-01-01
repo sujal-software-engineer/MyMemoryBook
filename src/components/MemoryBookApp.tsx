@@ -12,12 +12,21 @@ import { CheckInFlow } from "@/components/checkin/CheckInFlow";
 import { FilterSheet } from "@/components/home/FilterSheet";
 import { HomeFeed } from "@/components/home/HomeFeed";
 import { SettingsSheet } from "@/components/home/SettingsSheet";
-import { LockScreen } from "@/components/lock/LockScreen";
+import { BiometricSetupSheet } from "@/components/lock/BiometricSetupSheet";
+import { LockScreen, type UnlockMethod } from "@/components/lock/LockScreen";
 import {
   RoomEntryView,
   RoomWritingScreen,
 } from "@/components/rooms/RoomSwitchers";
 import type { RoomSavePayload } from "@/hooks/useRoomComposer";
+import {
+  isBiometricSetupDismissed,
+  isDeviceBiometricEnrolled,
+  markDeviceBiometricEnrolled,
+  setAutoBiometricEnabled,
+  setBiometricSetupDismissed,
+  useAutoBiometricEnabled,
+} from "@/lib/biometric-prefs";
 import { createClientUuid } from "@/lib/client-id";
 import { getTodayIstString } from "@/lib/date-utils";
 import {
@@ -74,8 +83,12 @@ export function MemoryBookApp() {
   const [isPrivacyCovered, setIsPrivacyCovered] = useState(false);
   const [passkeyRegistered, setPasskeyRegistered] = useState(false);
   const [isRegisteringPasskey, setIsRegisteringPasskey] = useState(false);
+  const autoBiometricEnabled = useAutoBiometricEnabled();
+  const [skipAutoBiometric, setSkipAutoBiometric] = useState(false);
+  const [biometricSetupOpen, setBiometricSetupOpen] = useState(false);
   const hiddenAtRef = useRef<number | null>(null);
   const isLockedRef = useRef(true);
+  const passkeyRegisteredRef = useRef(false);
   const [entries, setEntries] = useState<MemoryEntry[]>([]);
   const [resumableDrafts, setResumableDrafts] = useState<StoredDraftRow[]>([]);
   const [recoverableRecordings, setRecoverableRecordings] = useState<
@@ -110,27 +123,80 @@ export function MemoryBookApp() {
     isLockedRef.current = isLocked;
   }, [isLocked]);
 
-  const handleLockNow = useCallback(async () => {
-    setSettingsOpen(false);
-    setFilterOpen(false);
-    setScreen({ kind: "feed" });
-    setEntries([]);
-    setResumableDrafts([]);
-    setRecoverableRecordings([]);
-    setIsLocked(true);
+  useEffect(() => {
+    passkeyRegisteredRef.current = passkeyRegistered;
+  }, [passkeyRegistered]);
+
+  const handleLockNow = useCallback(
+    async (options?: { manual?: boolean }) => {
+      const manual = options?.manual ?? false;
+      setSettingsOpen(false);
+      setFilterOpen(false);
+      setBiometricSetupOpen(false);
+      setScreen({ kind: "feed" });
+      setEntries([]);
+      setResumableDrafts([]);
+      setRecoverableRecordings([]);
+      setSkipAutoBiometric(manual);
+      setIsLocked(true);
+      setIsPrivacyCovered(false);
+      try {
+        await fetch("/api/auth/logout", { method: "POST" });
+      } catch {
+        // Offline lock still wipes in-memory state and hides book behind LockScreen
+      }
+    },
+    []
+  );
+
+  const handleUnlock = useCallback((method: UnlockMethod) => {
+    hiddenAtRef.current = null;
+    setSkipAutoBiometric(false);
     setIsPrivacyCovered(false);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // Offline lock still wipes in-memory state and hides book behind LockScreen
+    setIsLocked(false);
+
+    if (method === "passkey") {
+      markDeviceBiometricEnrolled();
+      return;
+    }
+
+    if (
+      method === "pin" &&
+      window.isSecureContext &&
+      browserSupportsWebAuthn() &&
+      !isBiometricSetupDismissed() &&
+      (!passkeyRegisteredRef.current || !isDeviceBiometricEnrolled())
+    ) {
+      void (async () => {
+        const supported =
+          typeof window.PublicKeyCredential !== "undefined" &&
+          typeof window.PublicKeyCredential
+            .isUserVerifyingPlatformAuthenticatorAvailable === "function"
+            ? await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(
+                () => false
+              )
+            : true;
+
+        if (supported && !isLockedRef.current) {
+          window.setTimeout(() => {
+            if (!isLockedRef.current) {
+              setBiometricSetupOpen(true);
+            }
+          }, 260);
+        }
+      })();
     }
   }, []);
 
-  const handleUnlock = useCallback(() => {
-    hiddenAtRef.current = null;
-    setIsPrivacyCovered(false);
-    setIsLocked(false);
-  }, []);
+  const handleToggleAutoBiometric = useCallback(() => {
+    const next = !autoBiometricEnabled;
+    setAutoBiometricEnabled(next);
+    toast(
+      next
+        ? "App kholte hi fingerprint lock maangega."
+        : "Auto fingerprint prompt band kar diya gaya."
+    );
+  }, [autoBiometricEnabled]);
 
   const handleRegisterPasskey = useCallback(async () => {
     if (isRegisteringPasskey) return;
@@ -148,7 +214,7 @@ export function MemoryBookApp() {
       });
       if (optRes.status === 401) {
         toast("Session expire ho gaya — dobara unlock karo.");
-        await handleLockNow();
+        await handleLockNow({ manual: true });
         return;
       }
       const optData = (await optRes.json().catch(() => ({}))) as {
@@ -182,8 +248,10 @@ export function MemoryBookApp() {
         return;
       }
 
+      markDeviceBiometricEnrolled();
       setPasskeyRegistered(true);
-      toast("Fingerprint / Passkey save ho gaya.");
+      setBiometricSetupOpen(false);
+      toast("Fingerprint lock chalu ho gaya.");
     } catch (error) {
       const errName = error instanceof Error ? error.name : "";
       if (errName === "NotAllowedError" || errName === "AbortError") {
@@ -593,6 +661,8 @@ export function MemoryBookApp() {
       <LockScreen
         onUnlock={handleUnlock}
         onPasskeyStatusChange={setPasskeyRegistered}
+        autoBiometricEnabled={autoBiometricEnabled}
+        skipAutoBiometric={skipAutoBiometric}
       />
     );
   }
@@ -671,7 +741,7 @@ export function MemoryBookApp() {
             }
             onOpenFilter={() => setFilterOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
-            onLockNow={() => void handleLockNow()}
+            onLockNow={() => void handleLockNow({ manual: true })}
           />
         )}
       </AnimatePresence>
@@ -694,7 +764,7 @@ export function MemoryBookApp() {
         trashedEntries={trashedEntries}
         onRestoreEntry={(id) => void handleRestoreEntry(id)}
         onDeleteForever={(id) => void handleDeleteForever(id)}
-        onLockNow={() => void handleLockNow()}
+        onLockNow={() => void handleLockNow({ manual: true })}
         activeEntryCount={activeEntries.length}
         storageStats={storageStats}
         canInstallPwa={Boolean(installPrompt)}
@@ -705,6 +775,19 @@ export function MemoryBookApp() {
         passkeyRegistered={passkeyRegistered}
         isRegisteringPasskey={isRegisteringPasskey}
         onRegisterPasskey={() => void handleRegisterPasskey()}
+        autoBiometricEnabled={autoBiometricEnabled}
+        onToggleAutoBiometric={handleToggleAutoBiometric}
+      />
+
+      <BiometricSetupSheet
+        open={biometricSetupOpen}
+        onOpenChange={setBiometricSetupOpen}
+        isRegistering={isRegisteringPasskey}
+        onEnable={() => void handleRegisterPasskey()}
+        onSkip={() => {
+          setBiometricSetupDismissed(true);
+          setBiometricSetupOpen(false);
+        }}
       />
 
       {isPrivacyCovered ? (

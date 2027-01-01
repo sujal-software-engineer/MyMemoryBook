@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "MyMemoryBook",
-    short_name: "MemoryBook",
+    short_name: "MyMemoryBook",
     description: "A private place to save memories by mood.",
     start_url: "/",
     scope: "/",

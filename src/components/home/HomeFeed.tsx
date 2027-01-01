@@ -336,7 +336,9 @@ export function HomeFeed({
         {groupedByDate.length === 0 ? (
           <div className="rounded-2xl border border-white/10 bg-[#201E28] px-5 py-8 text-center">
             <p className="text-sm font-medium text-[#EDEBF2]">
-              Is selection mein abhi koi yaad nahi hai
+              {isFiltered
+                ? "Is selection mein abhi koi yaad nahi hai"
+                : "Abhi koi yaad nahi hai"}
             </p>
             <p className="mt-1 text-xs text-[#B6B1C3]">
               Neeche kisi bhi room door par tap karke likhna shuru karo.
