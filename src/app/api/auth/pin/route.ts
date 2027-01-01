@@ -1,4 +1,3 @@
-import { verify } from "@node-rs/argon2";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { attachSessionCookie, signSessionToken } from "@/lib/server/auth";
@@ -21,7 +20,18 @@ export async function POST(request: Request) {
     );
   }
 
-  const lockStatus = await getPinLockStatus();
+  let lockStatus: Awaited<ReturnType<typeof getPinLockStatus>>;
+  try {
+    lockStatus = await getPinLockStatus();
+  } catch {
+    return NextResponse.json(
+      {
+        error:
+          "Database se connect nahi ho paaya (MongoDB Atlas Network Access mein 0.0.0.0/0 check karo).",
+      },
+      { status: 503 }
+    );
+  }
   if (lockStatus.locked) {
     return NextResponse.json(
       {
@@ -55,34 +65,65 @@ export async function POST(request: Request) {
     );
   }
 
-  let valid = false;
+  let verifyFn: typeof import("@node-rs/argon2").verify;
   try {
-    valid = await verify(pinHash, parsed.data.pin);
-  } catch {
-    valid = false;
-  }
-
-  if (!valid) {
-    const failResult = await recordFailedPinAttempt();
-    if (failResult.locked) {
-      return NextResponse.json(
-        {
-          error: "5 galat koshish — 15 minute ke liye lock ho gaya.",
-          lockedUntilMs: failResult.lockedUntilMs,
-        },
-        { status: 429 }
-      );
-    }
+    ({ verify: verifyFn } = await import("@node-rs/argon2"));
+  } catch (err) {
+    console.error(
+      "[auth/pin] Password verifier load failed:",
+      err instanceof Error ? err.name : "unknown"
+    );
     return NextResponse.json(
-      {
-        error: `Galat PIN (${failResult.remainingTries} koshish bachi hain).`,
-        remainingTries: failResult.remainingTries,
-      },
-      { status: 401 }
+      { error: "PIN verifier native module load nahi ho paaya." },
+      { status: 503 }
     );
   }
 
-  await resetPinFailures();
+  let valid = false;
+  try {
+    valid = await verifyFn(pinHash, parsed.data.pin);
+  } catch {
+    return NextResponse.json(
+      { error: "Server par PIN_HASH format invalid hai (Vercel env check karo)." },
+      { status: 503 }
+    );
+  }
+
+  if (!valid) {
+    try {
+      const failResult = await recordFailedPinAttempt();
+      if (failResult.locked) {
+        return NextResponse.json(
+          {
+            error: "5 galat koshish — 15 minute ke liye lock ho gaya.",
+            lockedUntilMs: failResult.lockedUntilMs,
+          },
+          { status: 429 }
+        );
+      }
+      return NextResponse.json(
+        {
+          error: `Galat PIN (${failResult.remainingTries} koshish bachi hain).`,
+          remainingTries: failResult.remainingTries,
+        },
+        { status: 401 }
+      );
+    } catch {
+      return NextResponse.json(
+        { error: "Database se connect nahi ho paaya." },
+        { status: 503 }
+      );
+    }
+  }
+
+  try {
+    await resetPinFailures();
+  } catch {
+    return NextResponse.json(
+      { error: "Database se connect nahi ho paaya." },
+      { status: 503 }
+    );
+  }
   const token = await signSessionToken("pin");
   const response = NextResponse.json({ ok: true, method: "pin" });
   attachSessionCookie(response, token, request);

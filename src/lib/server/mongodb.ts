@@ -49,9 +49,12 @@ async function getMongoClient(): Promise<MongoClient> {
 
   if (!globalThis.__mmbMongoClientPromise) {
     const client = new MongoClient(uri, {
-      serverSelectionTimeoutMS: 8000,
+      serverSelectionTimeoutMS: 5000,
     });
-    globalThis.__mmbMongoClientPromise = client.connect();
+    globalThis.__mmbMongoClientPromise = client.connect().catch((err) => {
+      globalThis.__mmbMongoClientPromise = undefined;
+      throw err;
+    });
   }
 
   return globalThis.__mmbMongoClientPromise;

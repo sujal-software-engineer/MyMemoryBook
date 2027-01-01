@@ -6,7 +6,16 @@ import { listPasskeys, saveWebAuthnChallenge } from "@/lib/server/auth-store";
 import { resolveWebAuthnConfig } from "@/lib/server/webauthn-config";
 
 export async function POST(request: Request) {
-  const passkeys = await listPasskeys();
+  let passkeys: Awaited<ReturnType<typeof listPasskeys>>;
+  try {
+    passkeys = await listPasskeys();
+  } catch {
+    return NextResponse.json(
+      { error: "Database se connect nahi ho paaya." },
+      { status: 503 }
+    );
+  }
+
   if (passkeys.length === 0) {
     return NextResponse.json(
       { error: "Abhi koi fingerprint / passkey registered nahi hai." },
@@ -25,11 +34,18 @@ export async function POST(request: Request) {
   });
 
   const challengeId = randomUUID();
-  await saveWebAuthnChallenge({
-    id: challengeId,
-    kind: "login",
-    challenge: options.challenge,
-  });
+  try {
+    await saveWebAuthnChallenge({
+      id: challengeId,
+      kind: "login",
+      challenge: options.challenge,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Database se connect nahi ho paaya." },
+      { status: 503 }
+    );
+  }
 
   const response = NextResponse.json({ options });
   response.cookies.set({

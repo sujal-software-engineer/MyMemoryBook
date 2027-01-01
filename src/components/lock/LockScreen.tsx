@@ -146,7 +146,11 @@ export function LockScreen({
           return;
         }
 
-        triggerErrorFeedback(data.error ?? "Galat PIN — dobara try karo");
+        const fallbackMessage =
+          res.status >= 500
+            ? `Server/Database error (${res.status}) — Vercel env aur Atlas Network Access check karo.`
+            : "Galat PIN — dobara try karo";
+        triggerErrorFeedback(data.error ?? fallbackMessage);
       } catch {
         triggerErrorFeedback("Server se connect nahi ho paaya.");
       } finally {

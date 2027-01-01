@@ -28,7 +28,7 @@ const securityHeaders = [
   { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), geolocation=(), browsing-topics=(), microphone=(self)",
+    value: "camera=(), geolocation=(), microphone=(self)",
   },
   ...(isProd
     ? [
