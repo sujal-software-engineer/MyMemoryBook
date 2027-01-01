@@ -4,15 +4,16 @@ import {
   browserSupportsWebAuthn,
   startRegistration,
 } from "@simplewebauthn/browser";
-import { LockKeyhole } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CheckInFlow } from "@/components/checkin/CheckInFlow";
+import { BrandLogo } from "@/components/common/BrandLogo";
 import { FilterSheet } from "@/components/home/FilterSheet";
 import { HomeFeed } from "@/components/home/HomeFeed";
 import { SettingsSheet } from "@/components/home/SettingsSheet";
 import { BiometricSetupSheet } from "@/components/lock/BiometricSetupSheet";
+import { LaunchSplash } from "@/components/lock/LaunchSplash";
 import { LockScreen, type UnlockMethod } from "@/components/lock/LockScreen";
 import {
   RoomEntryView,
@@ -86,6 +87,7 @@ export function MemoryBookApp() {
   const autoBiometricEnabled = useAutoBiometricEnabled();
   const [skipAutoBiometric, setSkipAutoBiometric] = useState(false);
   const [biometricSetupOpen, setBiometricSetupOpen] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
   const hiddenAtRef = useRef<number | null>(null);
   const isLockedRef = useRef(true);
   const passkeyRegisteredRef = useRef(false);
@@ -658,12 +660,20 @@ export function MemoryBookApp() {
   // Security rule: render nothing behind the Lock screen
   if (isLocked) {
     return (
-      <LockScreen
-        onUnlock={handleUnlock}
-        onPasskeyStatusChange={setPasskeyRegistered}
-        autoBiometricEnabled={autoBiometricEnabled}
-        skipAutoBiometric={skipAutoBiometric}
-      />
+      <>
+        <LockScreen
+          onUnlock={handleUnlock}
+          onPasskeyStatusChange={setPasskeyRegistered}
+          autoBiometricEnabled={autoBiometricEnabled}
+          skipAutoBiometric={skipAutoBiometric}
+          splashComplete={splashDone}
+        />
+        <AnimatePresence>
+          {!splashDone ? (
+            <LaunchSplash onComplete={() => setSplashDone(true)} />
+          ) : null}
+        </AnimatePresence>
+      </>
     );
   }
 
@@ -795,9 +805,7 @@ export function MemoryBookApp() {
           aria-hidden="true"
           className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#17161C] text-[#EDEBF2]"
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/12 bg-[#22202A]">
-            <LockKeyhole className="h-5 w-5 text-[#EDEBF2]/90" strokeWidth={1.75} />
-          </div>
+          <BrandLogo size={56} />
           <p className="mt-3 text-sm font-medium tracking-tight text-[#EDEBF2]/85">
             MyMemoryBook
           </p>

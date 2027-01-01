@@ -2,6 +2,7 @@
 
 import { RotateCcw } from "lucide-react";
 import { Drawer } from "vaul";
+import { RoomIcon } from "@/components/common/RoomIcon";
 import { ROOM_ORDER, ROOMS } from "@/lib/rooms";
 import type { DateRangeFilter, FeedFilterState } from "@/types/memory";
 
@@ -80,10 +81,17 @@ export function FilterSheet({
                     }`}
                   >
                     <span
-                      aria-hidden="true"
-                      style={{ backgroundColor: room.accent }}
-                      className="h-2 w-2 rounded-full"
-                    />
+                      style={{
+                        color: active
+                          ? "#17161C"
+                          : key === "wander"
+                            ? "#E4572E"
+                            : room.accent,
+                      }}
+                      className="flex shrink-0 items-center"
+                    >
+                      <RoomIcon category={key} className="h-3.5 w-3.5" />
+                    </span>
                     <span>{room.name}</span>
                   </button>
                 );

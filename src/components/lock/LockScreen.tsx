@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowRight, Delete, Fingerprint, LockKeyhole } from "lucide-react";
+import { ArrowRight, Delete, Fingerprint } from "lucide-react";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BrandLogo } from "@/components/common/BrandLogo";
 import { vibrateLight } from "@/lib/audio-recorder";
 
 export type UnlockMethod = "pin" | "passkey";
@@ -21,6 +22,7 @@ interface LockScreenProps {
   onPasskeyStatusChange?: (registered: boolean) => void;
   autoBiometricEnabled?: boolean;
   skipAutoBiometric?: boolean;
+  splashComplete?: boolean;
 }
 
 const MIN_PIN_LENGTH = 6;
@@ -39,6 +41,7 @@ export function LockScreen({
   onPasskeyStatusChange,
   autoBiometricEnabled = true,
   skipAutoBiometric = false,
+  splashComplete = true,
 }: LockScreenProps) {
   const prefersReducedMotion = useReducedMotion();
   const [pin, setPin] = useState("");
@@ -51,7 +54,11 @@ export function LockScreen({
   const [passkeyRegistered, setPasskeyRegistered] = useState(false);
   const [lockedUntilMs, setLockedUntilMs] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [sessionData, setSessionData] = useState<SessionStatusResponse | null>(
+    null
+  );
   const autoAttemptedRef = useRef(false);
+  const handledSessionRef = useRef(false);
 
   const remainingLockMs =
     lockedUntilMs !== null ? Math.max(0, lockedUntilMs - nowMs) : 0;
@@ -178,29 +185,7 @@ export function LockScreen({
           setLockedUntilMs(data.lockedUntilMs);
           setNowMs(Date.now());
         }
-
-        if (data.authenticated) {
-          onUnlock(data.method ?? "pin");
-          return;
-        }
-
-        if (
-          !activeLock &&
-          !skipAutoBiometric &&
-          autoBiometricEnabled &&
-          data.passkeyRegistered &&
-          !autoAttemptedRef.current &&
-          window.isSecureContext &&
-          browserSupportsWebAuthn()
-        ) {
-          autoAttemptedRef.current = true;
-          setCheckingSession(false);
-          void handlePasskeyUnlock({
-            isAuto: true,
-            overrideRegistered: data.passkeyRegistered,
-          });
-          return;
-        }
+        setSessionData(data);
       } catch {
         // Offline or unreachable server keeps lock screen usable
       } finally {
@@ -214,12 +199,46 @@ export function LockScreen({
     return () => {
       cancelled = true;
     };
+  }, [onPasskeyStatusChange]);
+
+  useEffect(() => {
+    if (!splashComplete || !sessionData || handledSessionRef.current) return;
+    handledSessionRef.current = true;
+
+    if (sessionData.authenticated) {
+      onUnlock(sessionData.method ?? "pin");
+      return;
+    }
+
+    const activeLock =
+      sessionData.lockedUntilMs !== null &&
+      sessionData.lockedUntilMs > Date.now();
+
+    if (
+      !activeLock &&
+      !skipAutoBiometric &&
+      autoBiometricEnabled &&
+      sessionData.passkeyRegistered &&
+      !autoAttemptedRef.current &&
+      window.isSecureContext &&
+      browserSupportsWebAuthn()
+    ) {
+      autoAttemptedRef.current = true;
+      const timer = window.setTimeout(() => {
+        void handlePasskeyUnlock({
+          isAuto: true,
+          overrideRegistered: sessionData.passkeyRegistered,
+        });
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
   }, [
     autoBiometricEnabled,
     handlePasskeyUnlock,
-    onPasskeyStatusChange,
     onUnlock,
+    sessionData,
     skipAutoBiometric,
+    splashComplete,
   ]);
 
   useEffect(() => {
@@ -348,10 +367,8 @@ export function LockScreen({
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col items-center justify-between bg-[#17161C] px-6 pt-12 pb-[max(2rem,env(safe-area-inset-bottom))] text-[#EDEBF2]">
       <div className="flex w-full flex-col items-center text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/12 bg-[#22202A]">
-          <LockKeyhole className="h-5 w-5 text-[#EDEBF2]/90" strokeWidth={1.75} />
-        </div>
-        <h1 className="mt-4 text-xl font-medium tracking-tight text-[#EDEBF2]">
+        <BrandLogo size={64} />
+        <h1 className="mt-3.5 text-xl font-medium tracking-tight text-[#EDEBF2]">
           MyMemoryBook
         </h1>
         <p className="mt-1 text-xs text-[#B6B1C3]">
