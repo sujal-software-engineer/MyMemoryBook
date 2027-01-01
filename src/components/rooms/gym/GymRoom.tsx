@@ -19,9 +19,12 @@ import { CachedPhotoImg } from "@/components/common/CachedPhotoImg";
 import { DraftStatusBanner } from "@/components/common/DraftStatusBanner";
 import { FollowUpThread } from "@/components/common/FollowUpThread";
 import { PhotoLightbox } from "@/components/common/PhotoLightbox";
+import { RichFormatBar } from "@/components/common/RichFormatBar";
+import { RichNoteText } from "@/components/common/RichNoteText";
 import { SyncBadge } from "@/components/common/SyncBadge";
 import { DateStampSheet } from "@/components/partner/DateStampSheet";
 import { useRoomComposer, type RoomSavePayload } from "@/hooks/useRoomComposer";
+import { handleRichTextareaKeyDown } from "@/lib/rich-text";
 import {
   formatLongLetterDate,
   formatShortStamp,
@@ -269,10 +272,18 @@ export function GymWritingRoom({
           onClearDraft={() => void clearDraft()}
         />
 
+        <RichFormatBar
+          category="gym"
+          textareaRef={textareaRef}
+          value={text}
+          onChange={setText}
+        />
+
         <textarea
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => handleRichTextareaKeyDown(e, text, setText)}
           placeholder="Sets, khana, neend, pain, energy..."
           aria-label="Body log text"
           style={{ fontFamily: "var(--room-body)" }}
@@ -404,12 +415,12 @@ export function GymFeedCard({
       </div>
 
       {entry.text ? (
-        <p
+        <RichNoteText
+          text={entry.text}
+          compact
           style={{ fontFamily: "var(--room-body)" }}
-          className="mt-2 line-clamp-4 whitespace-pre-line text-[15.5px] leading-[1.6] text-[#F2F0EA]"
-        >
-          {entry.text}
-        </p>
+          className="mt-2 text-[15.5px] leading-[1.6] text-[#F2F0EA]"
+        />
       ) : null}
 
       {firstAudio ? (
@@ -496,12 +507,11 @@ export function GymEntryView({
         }
       >
         {entry.text ? (
-          <div
+          <RichNoteText
+            text={entry.text}
             style={{ fontFamily: "var(--room-body)" }}
-            className="whitespace-pre-line text-[16.5px] leading-[1.7] text-[#F2F0EA]"
-          >
-            {entry.text}
-          </div>
+            className="text-[16.5px] leading-[1.7] text-[#F2F0EA]"
+          />
         ) : (
           <p className="text-sm italic text-[#F2F0EA]/70">
             Voice ya photo log saved.

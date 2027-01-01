@@ -7,6 +7,7 @@ import { VoiceNoteRibbon } from "@/components/audio/VoiceNoteRibbon";
 import { CachedPhotoImg } from "@/components/common/CachedPhotoImg";
 import { FollowUpThread } from "@/components/common/FollowUpThread";
 import { PhotoLightbox } from "@/components/common/PhotoLightbox";
+import { RichNoteText } from "@/components/common/RichNoteText";
 import { formatLongLetterDate, formatTimeLabel } from "@/lib/date-utils";
 import { ROOMS } from "@/lib/rooms";
 import type { MemoryEntry, PhotoAttachment } from "@/types/memory";
@@ -68,12 +69,11 @@ export function PartnerEntryView({
         }
       >
         {entry.text ? (
-          <div
+          <RichNoteText
+            text={entry.text}
             style={{ fontFamily: "var(--room-body)" }}
-            className="whitespace-pre-line text-[16.5px] leading-[1.8] text-[#3A1430]"
-          >
-            {entry.text}
-          </div>
+            className="text-[16.5px] leading-[1.8] text-[#3A1430]"
+          />
         ) : (
           <p className="text-sm italic text-[#3A1430]/70">
             Sirf voice ya photo save ki gayi hai.

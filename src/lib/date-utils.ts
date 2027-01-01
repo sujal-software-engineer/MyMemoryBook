@@ -71,26 +71,47 @@ export function getTimeBasedGreeting(date = new Date()): {
 
   if (hour >= 5 && hour < 12) {
     return {
-      title: "Subah ho gayi",
-      subtitle: "Nayi subah, shant mann — kuch yaad rakhna hai?",
+      title: "Good morning",
+      subtitle: "Aaj jo bhi khaas lage, yahan save kar lo.",
     };
   }
   if (hour >= 12 && hour < 17) {
     return {
-      title: "Dopahar ka waqt",
-      subtitle: "Chalte-chalte ek chhota sa pal likh lo.",
+      title: "Good afternoon",
+      subtitle: "Din ka koi bhi zaroori pal yahan rakh lo.",
     };
   }
   if (hour >= 17 && hour < 21) {
     return {
-      title: "Shaam dhal rahi hai",
-      subtitle: "Din bhar ki baatein abhi taaza hain.",
+      title: "Good evening",
+      subtitle: "Shaam ho rahi hai — jo likhna ho save kar lo.",
+    };
+  }
+  if (hour >= 21) {
+    return {
+      title: "Good night",
+      subtitle: "Aaj jo kuch bhi hua, yahan rakh sakte ho.",
     };
   }
   return {
-    title: "Raat ke khayal",
-    subtitle: "Sone se pehle aaj ka ek panna rakh lo.",
+    title: "Late night",
+    subtitle: "Mann mein jo chal raha hai, yahan likh lo.",
   };
+}
+
+export const TRASH_RETENTION_DAYS = 30;
+export const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
+export function getTrashDaysRemaining(
+  deletedAtIso: string | null,
+  nowMs = Date.now()
+): number {
+  if (!deletedAtIso) return TRASH_RETENTION_DAYS;
+  const deletedMs = Date.parse(deletedAtIso);
+  if (Number.isNaN(deletedMs)) return TRASH_RETENTION_DAYS;
+  const expiresAt = deletedMs + TRASH_RETENTION_MS;
+  const diffDays = Math.ceil((expiresAt - nowMs) / (24 * 60 * 60 * 1000));
+  return Math.max(0, Math.min(TRASH_RETENTION_DAYS, diffDays));
 }
 
 export function isAfterNinePm(date = new Date()): boolean {

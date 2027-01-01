@@ -1,7 +1,7 @@
 import Dexie, { type Table } from "dexie";
 import { downsamplePeaks } from "@/lib/audio-recorder";
 import { createClientUuid } from "@/lib/client-id";
-import { getTodayIstString } from "@/lib/date-utils";
+import { getTodayIstString, TRASH_RETENTION_MS } from "@/lib/date-utils";
 import { getOrCreateMediaUrl, revokeMediaUrl } from "@/lib/media-url-cache";
 import type {
   AudioAttachment,
@@ -327,6 +327,43 @@ export async function purgeBuiltinSampleEntries(): Promise<void> {
   await db.meta.put({ key: "purged_samples_v1", value: "1" });
 }
 
+export async function purgeExpiredTrashEntries(): Promise<number> {
+  const cutoffMs = Date.now() - TRASH_RETENTION_MS;
+  const expired = await db.entries
+    .filter((row) => {
+      if (!row.deletedAt) return false;
+      const deletedMs = Date.parse(row.deletedAt);
+      return !Number.isNaN(deletedMs) && deletedMs <= cutoffMs;
+    })
+    .toArray();
+
+  if (expired.length === 0) return 0;
+
+  for (const row of expired) {
+    const outboxToDelete = await db.outbox
+      .filter((job) => job.entryId === row.id)
+      .toArray();
+    if (outboxToDelete.length > 0) {
+      await db.outbox.bulkDelete(outboxToDelete.map((j) => j.id));
+    }
+    if (row.syncStatus === "synced") {
+      await enqueueOutboxJob({ kind: "purge-entry", entryId: row.id });
+    }
+    await db.entries.delete(row.id);
+  }
+  await purgeUnreferencedMedia();
+  return expired.length;
+}
+
+export async function getLastExportedAt(): Promise<string | null> {
+  const row = await db.meta.get("last_exported_at");
+  return row?.value ?? null;
+}
+
+export async function setLastExportedAt(iso: string): Promise<void> {
+  await db.meta.put({ key: "last_exported_at", value: iso });
+}
+
 export async function requestPersistentStorage(): Promise<boolean> {
   if (
     typeof navigator === "undefined" ||
@@ -344,6 +381,7 @@ export async function requestPersistentStorage(): Promise<boolean> {
 
 export async function loadAllHydratedEntries(): Promise<MemoryEntry[]> {
   await purgeBuiltinSampleEntries();
+  await purgeExpiredTrashEntries();
   const rows = await db.entries.toArray();
   return Promise.all(rows.map(hydrateEntryRow));
 }

@@ -3,6 +3,7 @@
 import { MessageCircleHeart } from "lucide-react";
 import { VoiceNoteRibbon } from "@/components/audio/VoiceNoteRibbon";
 import { CachedPhotoImg } from "@/components/common/CachedPhotoImg";
+import { RichNoteText } from "@/components/common/RichNoteText";
 import { SyncBadge } from "@/components/common/SyncBadge";
 import { formatLongLetterDate, formatTimeLabel } from "@/lib/date-utils";
 import type { MemoryEntry } from "@/types/memory";
@@ -70,12 +71,12 @@ export function PartnerFeedCard({ entry, onOpen }: PartnerFeedCardProps) {
         </div>
 
         {entry.text ? (
-          <p
+          <RichNoteText
+            text={entry.text}
+            compact
             style={{ fontFamily: "var(--room-body)" }}
-            className="mt-2.5 line-clamp-4 whitespace-pre-line text-[15px] leading-[1.68] text-[#3A1430]"
-          >
-            {entry.text}
-          </p>
+            className="mt-2.5 text-[15px] leading-[1.68] text-[#3A1430]"
+          />
         ) : null}
 
         {firstAudio ? (

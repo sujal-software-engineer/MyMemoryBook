@@ -19,9 +19,12 @@ import { CachedPhotoImg } from "@/components/common/CachedPhotoImg";
 import { DraftStatusBanner } from "@/components/common/DraftStatusBanner";
 import { FollowUpThread } from "@/components/common/FollowUpThread";
 import { PhotoLightbox } from "@/components/common/PhotoLightbox";
+import { RichFormatBar } from "@/components/common/RichFormatBar";
+import { RichNoteText } from "@/components/common/RichNoteText";
 import { SyncBadge } from "@/components/common/SyncBadge";
 import { DateStampSheet } from "@/components/partner/DateStampSheet";
 import { useRoomComposer, type RoomSavePayload } from "@/hooks/useRoomComposer";
+import { handleRichTextareaKeyDown } from "@/lib/rich-text";
 import {
   formatLongLetterDate,
   formatShortStamp,
@@ -344,10 +347,18 @@ export function TechWritingRoom({
           onClearDraft={() => void clearDraft()}
         />
 
+        <RichFormatBar
+          category="tech"
+          textareaRef={textareaRef}
+          value={text}
+          onChange={setText}
+        />
+
         <textarea
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => handleRichTextareaKeyDown(e, text, setText)}
           placeholder="Notes, bugs, learnings, decisions..."
           aria-label="Tech note text"
           style={{ fontFamily: "var(--room-body)" }}
@@ -487,12 +498,12 @@ export function TechFeedCard({
       </div>
 
       {entry.text ? (
-        <p
+        <RichNoteText
+          text={entry.text}
+          compact
           style={{ fontFamily: "var(--room-body)" }}
-          className="mt-2.5 line-clamp-4 whitespace-pre-line text-[14.5px] leading-[1.65] text-[#EAF2FF]"
-        >
-          {entry.text}
-        </p>
+          className="mt-2.5 text-[14.5px] leading-[1.65] text-[#EAF2FF]"
+        />
       ) : null}
 
       {firstAudio ? (
@@ -582,12 +593,11 @@ export function TechEntryView({
         }
       >
         {entry.text ? (
-          <div
+          <RichNoteText
+            text={entry.text}
             style={{ fontFamily: "var(--room-body)" }}
-            className="whitespace-pre-line text-[15.5px] leading-[1.75] text-[#EAF2FF]"
-          >
-            {entry.text}
-          </div>
+            className="text-[15.5px] leading-[1.75] text-[#EAF2FF]"
+          />
         ) : (
           <p className="text-sm italic text-[#EAF2FF]/70">
             Voice ya figure attachment saved.

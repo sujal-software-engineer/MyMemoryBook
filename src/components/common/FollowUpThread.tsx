@@ -2,7 +2,9 @@
 
 import { Plus, Send } from "lucide-react";
 import { useState } from "react";
+import { RichNoteText } from "@/components/common/RichNoteText";
 import { formatLongLetterDate } from "@/lib/date-utils";
+import { handleRichTextareaKeyDown } from "@/lib/rich-text";
 import { ROOM_SURFACE_THEMES } from "@/lib/room-ui-theme";
 import type { CategoryKey, FollowUpItem } from "@/types/memory";
 
@@ -86,12 +88,11 @@ export function FollowUpThread({
               >
                 {formatLongLetterDate(fu.entryDate)}
               </p>
-              <p
+              <RichNoteText
+                text={fu.text}
                 style={{ fontFamily: "var(--room-body)" }}
                 className="mt-1 text-[14.5px] leading-relaxed"
-              >
-                {fu.text}
-              </p>
+              />
             </div>
           ))}
         </div>
@@ -109,6 +110,7 @@ export function FollowUpThread({
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => handleRichTextareaKeyDown(e, draft, setDraft)}
             rows={3}
             placeholder="Aaj peeche mud ke dekhte hue kya lagta hai?"
             style={{

@@ -19,9 +19,12 @@ import { CachedPhotoImg } from "@/components/common/CachedPhotoImg";
 import { DraftStatusBanner } from "@/components/common/DraftStatusBanner";
 import { FollowUpThread } from "@/components/common/FollowUpThread";
 import { PhotoLightbox } from "@/components/common/PhotoLightbox";
+import { RichFormatBar } from "@/components/common/RichFormatBar";
+import { RichNoteText } from "@/components/common/RichNoteText";
 import { SyncBadge } from "@/components/common/SyncBadge";
 import { DateStampSheet } from "@/components/partner/DateStampSheet";
 import { useRoomComposer, type RoomSavePayload } from "@/hooks/useRoomComposer";
+import { handleRichTextareaKeyDown } from "@/lib/rich-text";
 import {
   formatLongLetterDate,
   formatShortStamp,
@@ -291,10 +294,18 @@ export function CircleWritingRoom({
           onClearDraft={() => void clearDraft()}
         />
 
+        <RichFormatBar
+          category="circle"
+          textareaRef={textareaRef}
+          value={text}
+          onChange={setText}
+        />
+
         <textarea
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => handleRichTextareaKeyDown(e, text, setText)}
           placeholder="Ghar, dost, koi mazedar kissa ya baat..."
           aria-label="Friends and family memory text"
           style={{ fontFamily: "var(--room-body)" }}
@@ -443,12 +454,12 @@ export function CircleFeedCard({
       ) : null}
 
       {entry.text ? (
-        <p
+        <RichNoteText
+          text={entry.text}
+          compact
           style={{ fontFamily: "var(--room-body)" }}
-          className="relative z-10 mt-2.5 line-clamp-4 whitespace-pre-line text-[15.5px] leading-[1.64] text-[#22312C]"
-        >
-          {entry.text}
-        </p>
+          className="relative z-10 mt-2.5 text-[15.5px] leading-[1.64] text-[#22312C]"
+        />
       ) : null}
 
       {firstAudio ? (
@@ -535,12 +546,11 @@ export function CircleEntryView({
         ))}
 
         {entry.text ? (
-          <div
+          <RichNoteText
+            text={entry.text}
             style={{ fontFamily: "var(--room-body)" }}
-            className="whitespace-pre-line text-[16.5px] leading-[1.75] text-[#22312C]"
-          >
-            {entry.text}
-          </div>
+            className="text-[16.5px] leading-[1.75] text-[#22312C]"
+          />
         ) : null}
 
         {entry.audio.length > 0 ? (

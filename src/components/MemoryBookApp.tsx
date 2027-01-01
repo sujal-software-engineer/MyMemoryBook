@@ -35,6 +35,7 @@ import {
   discardRecordingSession,
   enqueueOutboxJob,
   findRecoverableRecordings,
+  getLastExportedAt,
   getLocalStorageStats,
   loadAllHydratedEntries,
   loadResumableNewDrafts,
@@ -46,6 +47,7 @@ import {
   type StoredDraftRow,
   updateEntryPatchInDb,
 } from "@/lib/db";
+import { exportMemoryBookZip } from "@/lib/export-zip";
 import { ROOMS } from "@/lib/rooms";
 import {
   type CloudHealthStatus,
@@ -108,6 +110,9 @@ export function MemoryBookApp() {
     null
   );
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isExportingZip, setIsExportingZip] = useState(false);
+  const [lastExportedAt, setLastExportedAt] = useState<string | null>(null);
+  const [clockNowMs] = useState(() => Date.now());
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
 
@@ -304,13 +309,14 @@ export function MemoryBookApp() {
     void requestPersistentStorage();
 
     async function hydrateInitialBook() {
-      const [loadedEntries, drafts, recordings, stats, health] =
+      const [loadedEntries, drafts, recordings, stats, health, exportedIso] =
         await Promise.all([
           loadAllHydratedEntries(),
           loadResumableNewDrafts(),
           findRecoverableRecordings(),
           getLocalStorageStats(),
           fetchCloudHealth(),
+          getLastExportedAt(),
         ]);
       if (cancelled || isLockedRef.current) return;
       setEntries(loadedEntries);
@@ -318,6 +324,7 @@ export function MemoryBookApp() {
       setRecoverableRecordings(recordings);
       setStorageStats(stats);
       setCloudHealth(health);
+      setLastExportedAt(exportedIso);
 
       if (health?.ready) {
         const result = await runCloudSync();
@@ -426,12 +433,15 @@ export function MemoryBookApp() {
 
   useEffect(() => {
     if (settingsOpen) {
-      void Promise.all([getLocalStorageStats(), fetchCloudHealth()]).then(
-        ([stats, health]) => {
-          setStorageStats(stats);
-          setCloudHealth(health);
-        }
-      );
+      void Promise.all([
+        getLocalStorageStats(),
+        fetchCloudHealth(),
+        getLastExportedAt(),
+      ]).then(([stats, health, exportedIso]) => {
+        setStorageStats(stats);
+        setCloudHealth(health);
+        setLastExportedAt(exportedIso);
+      });
     }
   }, [settingsOpen]);
 
@@ -579,6 +589,40 @@ export function MemoryBookApp() {
     setStorageStats(await getLocalStorageStats());
     toast("Hamesha ke liye hata diya.");
     void syncWithCloud(false);
+  };
+
+  const handleEmptyTrash = async () => {
+    if (trashedEntries.length === 0) return;
+    const ids = trashedEntries.map((t) => t.id);
+    for (const id of ids) {
+      await db.entries.delete(id);
+      await enqueueOutboxJob({ kind: "purge-entry", entryId: id });
+    }
+    await purgeUnreferencedMedia();
+    setEntries((prev) => prev.filter((item) => item.deletedAt === null));
+    setStorageStats(await getLocalStorageStats());
+    toast("Trash khali ho gaya.");
+    void syncWithCloud(false);
+  };
+
+  const handleExportZip = async () => {
+    if (isExportingZip) return;
+    setIsExportingZip(true);
+    try {
+      const result = await exportMemoryBookZip(entries);
+      setLastExportedAt(result.exportedAt);
+      const skippedText =
+        result.mediaSkippedCount > 0
+          ? ` (${result.mediaSkippedCount} offline media skip hui)`
+          : "";
+      toast(
+        `Backup ZIP ready: ${result.entryCount} yaadein, ${result.mediaIncludedCount} media${skippedText}.`
+      );
+    } catch {
+      toast("ZIP export banate waqt dikkat aayi.");
+    } finally {
+      setIsExportingZip(false);
+    }
   };
 
   const handleAddFollowUp = async (entryId: string, text: string) => {
@@ -752,6 +796,12 @@ export function MemoryBookApp() {
             onOpenFilter={() => setFilterOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
             onLockNow={() => void handleLockNow({ manual: true })}
+            exportReminderDot={
+              activeEntries.length > 0 &&
+              (!lastExportedAt ||
+                clockNowMs - Date.parse(lastExportedAt) >=
+                  30 * 24 * 60 * 60 * 1000)
+            }
           />
         )}
       </AnimatePresence>
@@ -787,6 +837,10 @@ export function MemoryBookApp() {
         onRegisterPasskey={() => void handleRegisterPasskey()}
         autoBiometricEnabled={autoBiometricEnabled}
         onToggleAutoBiometric={handleToggleAutoBiometric}
+        isExportingZip={isExportingZip}
+        onExportZip={() => void handleExportZip()}
+        lastExportedAt={lastExportedAt}
+        onEmptyTrash={() => void handleEmptyTrash()}
       />
 
       <BiometricSetupSheet

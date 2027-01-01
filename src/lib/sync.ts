@@ -15,6 +15,11 @@ export interface CloudHealthStatus {
   b2Configured: boolean;
   encryptionConfigured: boolean;
   ready: boolean;
+  cloudEntryCount?: number;
+  cloudTrashedCount?: number;
+  cloudMediaCount?: number;
+  cloudMediaBytes?: number;
+  estimatedMongoBytes?: number;
 }
 
 export interface SyncRunResult {

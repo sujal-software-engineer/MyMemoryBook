@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useMemo } from "react";
+import { RichNoteText } from "@/components/common/RichNoteText";
 import { RoomFeedCard } from "@/components/rooms/RoomSwitchers";
 import {
   formatDateGroupHeading,
@@ -20,6 +21,7 @@ import {
 } from "@/lib/date-utils";
 import type { RecoverableRecording, StoredDraftRow } from "@/lib/db";
 import { ROOMS } from "@/lib/rooms";
+import { findUsDinThrowback } from "@/lib/us-din";
 import type {
   CategoryKey,
   FeedFilterState,
@@ -44,6 +46,7 @@ interface HomeFeedProps {
   onOpenFilter: () => void;
   onOpenSettings: () => void;
   onLockNow: () => void;
+  exportReminderDot?: boolean;
 }
 
 export function HomeFeed({
@@ -63,6 +66,7 @@ export function HomeFeed({
   onOpenFilter,
   onOpenSettings,
   onLockNow,
+  exportReminderDot = false,
 }: HomeFeedProps) {
   const today = getTodayIstString();
   const greeting = getTimeBasedGreeting();
@@ -72,9 +76,9 @@ export function HomeFeed({
   const isFiltered =
     filter.category !== "all" || filter.dateRange !== "all";
 
-  const usDinEntry = useMemo(
-    () => entries.find((entry) => Boolean(entry.usDinLabel)) ?? null,
-    [entries]
+  const usDin = useMemo(
+    () => findUsDinThrowback(entries, today),
+    [entries, today]
   );
 
   const visibleEntries = useMemo(() => {
@@ -121,7 +125,7 @@ export function HomeFeed({
     return Array.from(map.entries());
   }, [visibleEntries]);
 
-  const usDinRoom = usDinEntry ? ROOMS[usDinEntry.category] : null;
+  const usDinRoom = usDin ? ROOMS[usDin.entry.category] : null;
   const topRecoverable = recoverableRecordings[0] ?? null;
 
   return (
@@ -157,9 +161,15 @@ export function HomeFeed({
             type="button"
             onClick={onOpenSettings}
             aria-label="Open settings"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#22202A] text-[#EDEBF2]"
+            className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#22202A] text-[#EDEBF2]"
           >
             <Settings2 className="h-4 w-4" strokeWidth={1.75} />
+            {exportReminderDot ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[#FFB347]"
+              />
+            ) : null}
           </button>
 
           <button
@@ -245,10 +255,10 @@ export function HomeFeed({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-[#EDEBF2]">
-                  Raat ka check-in
+                  Daily check-in
                 </p>
                 <p className="mt-0.5 text-xs leading-relaxed text-[#B6B1C3]">
-                  Din shant ho raha hai — paanchon rooms mein se jo dil kare likh lo.
+                  Kisi room mein aaj ki koi baat add karni hai?
                 </p>
                 <div className="mt-3 flex items-center gap-2">
                   <button
@@ -276,16 +286,16 @@ export function HomeFeed({
             className="inline-flex h-9 items-center gap-2 rounded-full border border-white/10 bg-[#22202A] px-3.5 text-xs font-medium text-[#EDEBF2]/90"
           >
             <Moon className="h-3.5 w-3.5 text-[#FF7A93]" />
-            <span>Raat ka check-in</span>
+            <span>Daily check-in</span>
           </button>
         )}
       </div>
 
-      {/* Quiet "Us din" throwback card */}
-      {usDinEntry && usDinRoom && !isFiltered ? (
+      {/* Real "Us din" throwback card */}
+      {usDin && usDinRoom && !isFiltered ? (
         <button
           type="button"
-          onClick={() => onOpenEntry(usDinEntry)}
+          onClick={() => onOpenEntry(usDin.entry)}
           className="mt-4 flex w-full items-start gap-3 rounded-2xl border border-white/10 bg-[#1F1C26] p-3.5 text-left transition-colors hover:bg-[#25212E]"
         >
           <div
@@ -302,11 +312,19 @@ export function HomeFeed({
               style={{ color: usDinRoom.accent }}
               className="text-[11px] font-medium tracking-wide"
             >
-              Us din · {usDinEntry.usDinLabel} · {usDinRoom.name}
+              Us din · {usDin.label} · {usDinRoom.name}
             </p>
-            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#EDEBF2]/90">
-              {usDinEntry.text}
-            </p>
+            {usDin.entry.text ? (
+              <RichNoteText
+                text={usDin.entry.text}
+                compact
+                className="mt-1 text-xs leading-relaxed text-[#EDEBF2]/90"
+              />
+            ) : (
+              <p className="mt-1 text-xs italic text-[#B6B1C3]">
+                Voice ya photo memory
+              </p>
+            )}
           </div>
         </button>
       ) : null}

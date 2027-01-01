@@ -6,7 +6,9 @@ import { VoiceNoteRibbon } from "@/components/audio/VoiceNoteRibbon";
 import { VoiceRecorderPanel } from "@/components/audio/VoiceRecorderPanel";
 import { DraftStatusBanner } from "@/components/common/DraftStatusBanner";
 import { PhotoLightbox } from "@/components/common/PhotoLightbox";
+import { RichFormatBar } from "@/components/common/RichFormatBar";
 import { useRoomComposer, type RoomSavePayload } from "@/hooks/useRoomComposer";
+import { handleRichTextareaKeyDown } from "@/lib/rich-text";
 import {
   formatLongLetterDate,
   formatShortStamp,
@@ -178,10 +180,18 @@ export function PartnerWritingRoom({
           onClearDraft={() => void clearDraft()}
         />
 
+        <RichFormatBar
+          category="love"
+          textareaRef={textareaRef}
+          value={text}
+          onChange={setText}
+        />
+
         <textarea
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => handleRichTextareaKeyDown(e, text, setText)}
           placeholder="Dil mein jo hai, bina soche likh do..."
           aria-label="Letter text"
           style={{ fontFamily: "var(--room-body)" }}

@@ -19,9 +19,12 @@ import { CachedPhotoImg } from "@/components/common/CachedPhotoImg";
 import { DraftStatusBanner } from "@/components/common/DraftStatusBanner";
 import { FollowUpThread } from "@/components/common/FollowUpThread";
 import { PhotoLightbox } from "@/components/common/PhotoLightbox";
+import { RichFormatBar } from "@/components/common/RichFormatBar";
+import { RichNoteText } from "@/components/common/RichNoteText";
 import { SyncBadge } from "@/components/common/SyncBadge";
 import { DateStampSheet } from "@/components/partner/DateStampSheet";
 import { useRoomComposer, type RoomSavePayload } from "@/hooks/useRoomComposer";
+import { handleRichTextareaKeyDown } from "@/lib/rich-text";
 import {
   formatLongLetterDate,
   formatShortStamp,
@@ -353,10 +356,18 @@ export function WanderWritingRoom({
           onClearDraft={() => void clearDraft()}
         />
 
+        <RichFormatBar
+          category="wander"
+          textareaRef={textareaRef}
+          value={text}
+          onChange={setText}
+        />
+
         <textarea
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => handleRichTextareaKeyDown(e, text, setText)}
           placeholder="Raasta, naye log, thakan ya sukoon..."
           aria-label="Postcard text"
           style={{ fontFamily: "var(--room-body)" }}
@@ -497,12 +508,12 @@ export function WanderFeedCard({
         </div>
 
         {entry.text ? (
-          <p
+          <RichNoteText
+            text={entry.text}
+            compact
             style={{ fontFamily: "var(--room-body)" }}
-            className="mt-2.5 line-clamp-4 whitespace-pre-line text-[15px] leading-[1.64] text-[#12343B]"
-          >
-            {entry.text}
-          </p>
+            className="mt-2.5 text-[15px] leading-[1.64] text-[#12343B]"
+          />
         ) : null}
 
         {firstAudio ? (
@@ -591,12 +602,11 @@ export function WanderEntryView({
         }
       >
         {entry.text ? (
-          <div
+          <RichNoteText
+            text={entry.text}
             style={{ fontFamily: "var(--room-body)" }}
-            className="whitespace-pre-line text-[16px] leading-[1.75] text-[#12343B]"
-          >
-            {entry.text}
-          </div>
+            className="text-[16px] leading-[1.75] text-[#12343B]"
+          />
         ) : null}
 
         {(entry.audio.length > 0 || entry.photos.length > 0) && (
