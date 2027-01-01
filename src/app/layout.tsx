@@ -9,6 +9,11 @@ export const metadata: Metadata = {
   title: "MyMemoryBook",
   description: "A private place to save memories by mood.",
   applicationName: "MyMemoryBook",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+  },
   appleWebApp: {
     capable: true,
     title: "MyMemoryBook",

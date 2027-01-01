@@ -10,7 +10,7 @@ interface AppProvidersProps {
 
 export function AppProviders({ children }: AppProvidersProps) {
   return (
-    <SerwistProvider swUrl="/serwist/sw.js">
+    <SerwistProvider swUrl="/serwist/sw.js" reloadOnOnline={false}>
       <MotionConfig reducedMotion="user">{children}</MotionConfig>
     </SerwistProvider>
   );
