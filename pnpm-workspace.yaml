@@ -1,0 +1,8 @@
+allowBuilds:
+  '@swc/core': set this to true or false
+  esbuild: set this to true or false
+minimumReleaseAgeExclude:
+  - framer-motion@15.1.0
+  - lucide-react@1.98.0
+  - motion-dom@15.1.0
+  - motion@15.1.0

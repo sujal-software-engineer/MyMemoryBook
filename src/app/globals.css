@@ -1,0 +1,254 @@
+@import "tailwindcss";
+
+:root {
+  --shell-bg: #17161c;
+  --shell-surface: #22202a;
+  --shell-border: rgba(237, 235, 242, 0.12);
+  --shell-ink: #edebf2;
+  --shell-muted: #b6b1c3;
+  --font-shell: var(--font-shell-sans), var(--font-shell-devanagari), system-ui,
+    -apple-system, sans-serif;
+}
+
+[data-room="tech"] {
+  --room-bg: #0e2a47;
+  --room-surface: #143a5e;
+  --room-ink: #eaf2ff;
+  --room-chrome-ink: #eaf2ff;
+  --room-accent: #7fd1ff;
+  --room-btn-bg: #7fd1ff;
+  --room-btn-ink: #0e2a47;
+  --room-display: var(--font-tech-display), ui-monospace, monospace;
+  --room-body: var(--font-shell-sans), var(--font-shell-devanagari), system-ui,
+    sans-serif;
+}
+
+[data-room="gym"] {
+  --room-bg: #1c1b1a;
+  --room-surface: #2a2826;
+  --room-ink: #f2f0ea;
+  --room-chrome-ink: #f2f0ea;
+  --room-accent: #f2c200;
+  --room-btn-bg: #f2c200;
+  --room-btn-ink: #1c1b1a;
+  --room-display: var(--font-gym-display), var(--font-shell-devanagari), Impact,
+    sans-serif;
+  --room-body: var(--font-gym-body), var(--font-shell-devanagari), system-ui,
+    sans-serif;
+}
+
+[data-room="love"] {
+  --room-bg: #3a1430;
+  --room-surface: #f8e1e4;
+  --room-ink: #3a1430;
+  --room-chrome-ink: #f8e1e4;
+  --room-accent: #ff7a93;
+  --room-btn-bg: #ff7a93;
+  --room-btn-ink: #3a1430;
+  --room-display: var(--font-love-display), var(--font-love-devanagari),
+    Georgia, serif;
+  --room-body: var(--font-love-body), var(--font-love-devanagari), Georgia,
+    serif;
+}
+
+[data-room="circle"] {
+  --room-bg: #2f5d50;
+  --room-surface: #fbf7ec;
+  --room-ink: #22312c;
+  --room-chrome-ink: #fbf7ec;
+  --room-accent: #ffb347;
+  --room-btn-bg: #ffb347;
+  --room-btn-ink: #22312c;
+  --room-display: var(--font-circle-display), var(--font-circle-body),
+    system-ui, sans-serif;
+  --room-body: var(--font-circle-body), system-ui, sans-serif;
+}
+
+[data-room="wander"] {
+  --room-bg: #cfe8ea;
+  --room-surface: #ffffff;
+  --room-ink: #12343b;
+  --room-chrome-ink: #12343b;
+  --room-accent: #e4572e;
+  --room-btn-bg: #b23f1c;
+  --room-btn-ink: #ffffff;
+  --room-display: var(--font-wander-display), var(--font-love-devanagari),
+    Georgia, serif;
+  --room-body: var(--font-wander-body), var(--font-shell-devanagari), system-ui,
+    sans-serif;
+}
+
+html,
+body {
+  background-color: var(--shell-bg);
+  color: var(--shell-ink);
+  font-family: var(--font-shell);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: contain;
+}
+
+/* Hide scrollbars cleanly while keeping scrollability when needed */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 1. TECH: Cyanotype blueprint grid */
+.tech-blueprint-board {
+  background-color: #0e2a47;
+  background-image:
+    radial-gradient(
+      circle at 50% 0%,
+      rgba(127, 209, 255, 0.1) 0%,
+      transparent 55%
+    ),
+    linear-gradient(rgba(127, 209, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(127, 209, 255, 0.05) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    28px 28px,
+    28px 28px;
+}
+
+.tech-blueprint-sheet {
+  background-color: #143a5e;
+  background-image:
+    linear-gradient(rgba(127, 209, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(127, 209, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(rgba(127, 209, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(127, 209, 255, 0.035) 1px, transparent 1px);
+  background-size:
+    40px 40px,
+    40px 40px,
+    8px 8px,
+    8px 8px;
+}
+
+/* 2. GYM: Rubber speckle & chalk dust */
+.gym-rubber-floor {
+  background-color: #1c1b1a;
+  background-image:
+    radial-gradient(
+      ellipse at 18% 12%,
+      rgba(242, 240, 234, 0.07) 0%,
+      transparent 44%
+    ),
+    radial-gradient(
+      ellipse at 85% 75%,
+      rgba(242, 194, 0, 0.05) 0%,
+      transparent 48%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='r'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23r)' opacity='0.06'/%3E%3C/svg%3E");
+}
+
+.gym-chalk-slab {
+  background-color: #2a2826;
+  background-image:
+    radial-gradient(
+      circle at 82% 18%,
+      rgba(242, 240, 234, 0.08) 0%,
+      transparent 38%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23c)' opacity='0.055'/%3E%3C/svg%3E");
+}
+
+/* 3. LOVE: Cotton paper grain & dusk desk */
+.love-desk-surface {
+  background-color: #3a1430;
+  background-image:
+    radial-gradient(
+      ellipse at 50% 0%,
+      rgba(255, 122, 147, 0.08) 0%,
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse at 50% 100%,
+      rgba(16, 4, 13, 0.45) 0%,
+      transparent 65%
+    );
+}
+
+.love-paper-grain {
+  background-color: #f8e1e4;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E"),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(248, 225, 228, 0) 30%,
+      rgba(58, 20, 48, 0.035) 100%
+    );
+}
+
+.love-fold-crease {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(58, 20, 48, 0.055) 45%,
+    rgba(255, 255, 255, 0.45) 52%,
+    transparent 100%
+  );
+}
+
+/* 4. CIRCLE: Forest album cloth & warm cream print */
+.circle-album-cloth {
+  background-color: #2f5d50;
+  background-image:
+    radial-gradient(
+      ellipse at 50% 0%,
+      rgba(255, 179, 71, 0.08) 0%,
+      transparent 55%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23f)' opacity='0.045'/%3E%3C/svg%3E");
+}
+
+.circle-cream-print {
+  background-color: #fbf7ec;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(251, 247, 236, 0) 40%,
+    rgba(34, 49, 44, 0.03) 100%
+  );
+}
+
+/* 5. WANDER: Misty sky backdrop & postcard stock */
+.wander-sky-backdrop {
+  background-color: #cfe8ea;
+  background-image: linear-gradient(
+    180deg,
+    #d8eef0 0%,
+    #cfe8ea 50%,
+    #c0dfe2 100%
+  );
+}
+
+.wander-airmail-edge {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #e4572e 0px,
+    #e4572e 10px,
+    transparent 10px,
+    transparent 18px,
+    #12343b 18px,
+    #12343b 28px,
+    transparent 28px,
+    transparent 36px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
